@@ -1,0 +1,43 @@
+name: Deploy JupyterLite
+on:
+  push:
+    branches: [Informatika8]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install JupyterLite build dependencies
+        run: python -m pip install -r requirements-jupyterlite.txt
+      - name: Prepare notebook content
+        shell: bash
+        run: |
+          mkdir -p lite/files
+          find . -maxdepth 1 -type f \( -name '*.ipynb' -o -name '*.csv' \) -exec cp '{}' lite/files/ \;
+          if [ -d slike ]; then cp -R slike lite/files/slike; fi
+          if [ -d files ]; then cp -R files/. lite/files/; fi
+      - name: Build JupyterLite
+        run: jupyter lite build --lite-dir lite --output-dir dist
+      - name: Ensure Pages bypasses Jekyll
+        run: touch dist/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
